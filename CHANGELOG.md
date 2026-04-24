@@ -1,5 +1,14 @@
 # 版本记录
 
+## 1.0.3
+
+- 引入 `webrtc_postprocess` 动态库与头文件，将 APM 音频处理能力集成到当前工程。
+- `CMakeLists.txt` 增加 `libwebrtc_postprocess.so` 链接配置，Linux 构建可直接加载 WebRTC 后处理库。
+- 新增 `include/webrtc_audio_enhancer.h` 作为轻量封装层，统一 WebRTC 后处理调用、失败回退与日志行为。
+- `encode` 前增加轻处理链路：重采样后先执行一轮轻量 WebRTC 处理，失败时自动回退到原始 PCM，不中断编码流程。
+- `decode` 后增加增强链路：decoder 输出 PCM 后先执行 WebRTC 后处理，再进入可选重采样与最终输出。
+- 完成一轮批量验证：`fh_codec_demo` 可正常编解码，随后已将 `batch_out` 下 `12` 个 `.decoded.pcm` 批量转换为 WAV。
+
 ## 1.0.2
 
 - 增加 `encode` / `decode` 入口参数鲁棒性校验：空值、负长度、采样率范围、模型路径控制字符与 `.yxfh` 扩展名检查。

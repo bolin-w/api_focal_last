@@ -4,6 +4,7 @@
 #include "codec_def.h"
 #include "log_utils.h"
 #include "readmodel.h"
+#include "webrtc_audio_enhancer.h"
 
 #include <onnxruntime_cxx_api.h>
 #include <onnxruntime_session_options_config_keys.h>
@@ -504,6 +505,7 @@ int process_encode_oneshot(const std::shared_ptr<ModelSessionContext>& context,
     const int16_t* process_ptr = in_pcm;
     int process_len = pcm_len;
     std::vector<int16_t> resampled_pcm;
+    std::vector<int16_t> enhanced_pcm;
 
     if (sample_rate != 16000) {
         // 编码模型固定按 16k 工作，外部输入采样率不同则先转换。
@@ -514,6 +516,16 @@ int process_encode_oneshot(const std::shared_ptr<ModelSessionContext>& context,
         process_len = static_cast<int>(resampled_pcm.size());
         log_stream("[encode-time] resample to 16k: ", elapsed_ms(resample_start, resample_end), " ms");
     }
+
+    // 编码前只做轻处理：在 16k PCM 上跑一遍 WebRTC 后处理封装，
+    // 失败时直接回退到原始重采样结果，不阻断主链路。
+    const auto enhance_start = std::chrono::steady_clock::now();
+    if (WebRtcAudioEnhancer::process(process_ptr, process_len, 16000, enhanced_pcm, "[encode-apm]")) {
+        process_ptr = enhanced_pcm.data();
+        process_len = static_cast<int>(enhanced_pcm.size());
+    }
+    const auto enhance_end = std::chrono::steady_clock::now();
+    log_stream("[encode-time] light preprocess: ", elapsed_ms(enhance_start, enhance_end), " ms");
 
     std::vector<float> input_floats;
     input_floats.reserve(static_cast<size_t>(process_len) + static_cast<size_t>(context->profile.stride));

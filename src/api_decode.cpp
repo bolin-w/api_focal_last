@@ -4,6 +4,7 @@
 #include "codec_def.h"
 #include "log_utils.h"
 #include "readmodel.h"
+#include "webrtc_audio_enhancer.h"
 
 #include <onnxruntime_cxx_api.h>
 #include <onnxruntime_session_options_config_keys.h>
@@ -521,17 +522,32 @@ int process_decode_oneshot(const std::shared_ptr<ModelSessionContext>& context,
     float* output_raw = outputs[0].GetTensorMutableData<float>();
 
     std::vector<int16_t> pcm_16k(total_samples);
+    std::vector<int16_t> enhanced_pcm_16k;
     const auto convert_start = std::chrono::steady_clock::now();
     process_audio_float_to_int16(output_raw, total_samples, pcm_16k.data());
     const auto convert_end = std::chrono::steady_clock::now();
     log_stream("[decode-time] float->int16: ", elapsed_ms(convert_start, convert_end), " ms");
+
+    const int16_t* output_ptr = pcm_16k.data();
+    size_t output_samples = total_samples;
+    const auto enhance_start = std::chrono::steady_clock::now();
+    if (WebRtcAudioEnhancer::process(pcm_16k.data(),
+                                     static_cast<int>(total_samples),
+                                     16000,
+                                     enhanced_pcm_16k,
+                                     "[decode-apm]")) {
+        output_ptr = enhanced_pcm_16k.data();
+        output_samples = enhanced_pcm_16k.size();
+    }
+    const auto enhance_end = std::chrono::steady_clock::now();
+    log_stream("[decode-time] postprocess enhance: ", elapsed_ms(enhance_start, enhance_end), " ms");
 
     if (sample_rate != 16000) {
         // 解码模型默认输出 16k，如宿主要求不同采样率则在最后一步转换。
         std::vector<int16_t> resampled_pcm;
         const auto resample_start = std::chrono::steady_clock::now();
         AudioResampler::resample(
-            pcm_16k.data(), static_cast<int>(total_samples), 16000, sample_rate, resampled_pcm);
+            output_ptr, static_cast<int>(output_samples), 16000, sample_rate, resampled_pcm);
         const auto resample_end = std::chrono::steady_clock::now();
         std::memcpy(out_pcm, resampled_pcm.data(), resampled_pcm.size() * sizeof(int16_t));
         log_stream("[decode-time] resample from 16k: ", elapsed_ms(resample_start, resample_end), " ms");
@@ -540,11 +556,11 @@ int process_decode_oneshot(const std::shared_ptr<ModelSessionContext>& context,
     }
 
     const auto copy_start = std::chrono::steady_clock::now();
-    std::memcpy(out_pcm, pcm_16k.data(), total_samples * sizeof(int16_t));
+    std::memcpy(out_pcm, output_ptr, output_samples * sizeof(int16_t));
     const auto copy_end = std::chrono::steady_clock::now();
     log_stream("[decode-time] output copy: ", elapsed_ms(copy_start, copy_end), " ms");
     log_stream("[decode-time] infer_oneshot total: ", elapsed_ms(infer_start, copy_end), " ms");
-    return static_cast<int>(total_samples);
+    return static_cast<int>(output_samples);
 }
 
 }  // namespace

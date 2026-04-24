@@ -34,6 +34,7 @@ if(ANDROID)
 
     set(LIB_ONNX_PATH "${CURRENT_ARCH_DIR}/libonnxruntime.so")
     set(LIB_CRYPTO_PATH "${CURRENT_ARCH_DIR}/libcrypto.so")
+    set(LIB_WEBRTC_POSTPROCESS_PATH "${CURRENT_ARCH_DIR}/libwebrtc_postprocess.so")
 
     find_library(LOG_LIB log)
     find_library(ANDROID_LIB android)
@@ -48,6 +49,7 @@ elseif(WIN32)
 
     set(LIB_ONNX_PATH "${WIN_DEP_DIR}/lib/onnxruntime.lib")
     set(LIB_CRYPTO_PATH "${WIN_DEP_DIR}/lib/libcrypto.lib")
+    set(LIB_WEBRTC_POSTPROCESS_PATH "${WIN_DEP_DIR}/lib/webrtc_postprocess.lib")
     set(SYS_LIBS "")
 else()
     message(STATUS "Configuring FHSpeechCodec for Linux.")
@@ -61,6 +63,7 @@ else()
 
     set(LIB_ONNX_PATH "${LOCAL_LIB_DIR}/libonnxruntime.so.1.18.0")
     set(LIB_CRYPTO_PATH "${LOCAL_LIB_DIR}/libcrypto.so.3")
+    set(LIB_WEBRTC_POSTPROCESS_PATH "${LOCAL_LIB_DIR}/libwebrtc_postprocess.so")
     set(SYS_LIBS pthread dl)
 endif()
 
@@ -69,6 +72,9 @@ set_target_properties(lib_onnx PROPERTIES IMPORTED_LOCATION "${LIB_ONNX_PATH}")
 
 add_library(lib_crypto UNKNOWN IMPORTED GLOBAL)
 set_target_properties(lib_crypto PROPERTIES IMPORTED_LOCATION "${LIB_CRYPTO_PATH}")
+
+add_library(lib_webrtc_postprocess SHARED IMPORTED GLOBAL)
+set_target_properties(lib_webrtc_postprocess PROPERTIES IMPORTED_LOCATION "${LIB_WEBRTC_POSTPROCESS_PATH}")
 
 set(LIB_SOURCES
     src/api_encode.cpp
@@ -82,6 +88,7 @@ target_link_libraries(fh_codec
     PRIVATE
         lib_onnx
         lib_crypto
+        lib_webrtc_postprocess
         ${SYS_LIBS}
 )
 
