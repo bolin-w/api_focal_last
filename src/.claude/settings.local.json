@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip list:*)",
+      "Bash(pip3 list:*)",
+      "Bash(sort -rn -k2)",
+      "Bash(while read:*)",
+      "Bash(do date:*)",
+      "Bash(echo \"$path\")",
+      "Bash(done)"
+    ]
+  }
+}
